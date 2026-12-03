@@ -1,0 +1,368 @@
+<div class="content-wrapper">
+  <!-- HEADER COM BUSCA -->
+  <header class="page-header">
+    <div class="header-left">
+      <h2>📦 Manutenção de Disputas</h2>
+      <div class="search-box" *ngIf="view() === 'LISTA'">
+        <span class="search-icon">🔍</span>
+        <input type="text" [ngModel]="termoBusca()" (ngModelChange)="filtrar($event)"
+          placeholder="Buscar disputa...">
+      </div>
+    </div>
+    <!-- Bloco da Direita (Novo Botão) -->
+  <div class="header-right d-flex gap-3">
+  <button class="btn-outline" (click)="modalfiltro()">Filtro</button>
+  <button class="btn-outline">Carregar arquivo</button>
+</div>
+    <!--
+    <button *ngIf="view() === 'LISTA'" class="btn-main" (click)="novo()">+ Nova Música</button>
+    -->
+  </header>
+  <div class="container">
+
+    <mat-accordion>
+    <mat-expansion-panel>
+      <mat-expansion-panel-header>
+        <mat-panel-title>
+          🛠️ Visualizar colunas
+        </mat-panel-title>
+      </mat-expansion-panel-header>
+
+      <!-- Conteúdo que fica escondido/visível -->
+      <mat-selection-list #colunasList (selectionChange)="atualizarColunas(colunasList.selectedOptions.selected)">
+        @for (coluna of todasColunas; track coluna.id) {
+          <mat-list-option [value]="coluna.id" [selected]="coluna.visivel">
+            {{ coluna.label }}
+          </mat-list-option>
+        }
+      </mat-selection-list>
+    </mat-expansion-panel>
+  </mat-accordion>
+  </div>
+
+  @if (situacao() === 'INCLUSÃO') {
+  <div class="upload-container full-width">
+    <div class="upload-card">
+      <div class="upload-icon">📁</div>
+      <div class="upload-info">
+        <span class="upload-title">Importar Música via MP3</span>
+        <span class="upload-subtitle">O sistema preencherá o título e a duração para você</span>
+      </div>
+      <label for="file-upload" class="btn-upload-custom">
+        Selecionar Arquivo
+      </label>
+      <input id="file-upload" type="file" accept="audio/mpeg" />
+    </div>
+  </div>
+  }
+
+  @if (view() === 'LISTA') {
+  <!-- TABELA DE MÚSICAS -->
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th *ngIf="exibirColuna('dtCompra')">Data Compra</th>
+        <th *ngIf="exibirColuna('transacao')">Transação</th>
+        <th *ngIf="exibirColuna('Valor')">Valor</th>
+        <th *ngIf="exibirColuna('nomVendedor')">Nome Vendedor</th>
+        <th *ngIf="exibirColuna('nicVendedor')">Nick Vendedor</th>
+        <th *ngIf="exibirColuna('emaVendedor')">E-Mail Vendedor</th>
+        <th *ngIf="exibirColuna('nomComprador')">Nome Comprador</th>
+        <th *ngIf="exibirColuna('nicComprador')">Nick Comprador</th>
+        <th *ngIf="exibirColuna('emaComprador')">E-Mail Comprador</th>
+        <th *ngIf="exibirColuna('dtPrimComent')">Data Primeiro Coment</th>
+        <th *ngIf="exibirColuna('nomPrimComent')">Nome Primeiro Coment</th>
+        <th *ngIf="exibirColuna('nicPrimComent')">Nick Primeiro Coment</th>
+        <th *ngIf="exibirColuna('dtUltComent')">Data Ult Coment</th>
+        <th *ngIf="exibirColuna('nomUltComent')">Nome Ult Coment</th>
+        <th *ngIf="exibirColuna('nicUltComent')">Nick Ult Coment</th>
+        <th *ngIf="exibirColuna('codigoRastreio')">Código Rastreio</th>
+        <th style="text-align: center;">Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of itensPaginados(); track m) {
+      <tr>
+        <td *ngIf="exibirColuna('dtCompra')"><b>{{ m.dataCompra | date: "dd/MM/yyyy" }}</b></td>
+        <td *ngIf="exibirColuna('transacao')">{{ m.transacao }}</td>
+        <td *ngIf="exibirColuna('Valor')">{{ m.valor }}</td>
+        <td *ngIf="exibirColuna('nomVendedor')">{{ m.nomeVendedor }}</td>
+        <td *ngIf="exibirColuna('nicVendedor')">{{ m.nickVendedor }}</td>
+        <td *ngIf="exibirColuna('emaVendedor')">{{ m.emailVendedor }}</td>
+        <td *ngIf="exibirColuna('nomComprador')">{{ m.nomeComprador }}</td>
+        <td *ngIf="exibirColuna('nicComprador')">{{ m.nickComprador }}</td>
+        <td *ngIf="exibirColuna('emaComprador')">{{ m.emailComprador }}</td>
+        <td *ngIf="exibirColuna('dtPrimComent')">{{ m.dataPrimeiroComentario | date: "dd/MM/yyyy" }}</td>
+        <td *ngIf="exibirColuna('nomPrimComent')">{{ m.nomePrimeiroComentario }}</td>
+        <td *ngIf="exibirColuna('nicPrimComent')">{{ m.nickPrimeiroComentario }}</td>
+        <td *ngIf="exibirColuna('dtUltComent')">{{ m.dataUltimoComentario | date: "dd/MM/yyyy" }}</td>
+        <td *ngIf="exibirColuna('nomUltComent')">{{ m.nomeUltimoComentario }}</td>
+        <td *ngIf="exibirColuna('nicUltComent')">{{ m.nickUltimoComentario }}</td>
+        <td *ngIf="exibirColuna('codigoRastreio')">{{ m.codigoRastreio }}</td>
+        <td style="text-align: center; display: flex; justify-content: center; gap: 8px;">
+          <button class="btn-outline" (click)="editar(m)">Editar</button>
+          <button class="btn-danger-sm" (click)="prepararExclusao(m)">Excluir</button>
+        </td>
+      </tr>
+      } @empty {
+      <tr>
+        <td colspan="5" style="text-align: center; padding: 40px; color: #999;">Nenhuma música encontrada.</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+
+  <!-- BARRA DE PAGINAÇÃO
+  <div class="pagination">
+    <div class="page-size-selector">
+      <span>Mostrar</span>
+      <select [ngModel]="itensPorPagina()" (ngModelChange)="mudarLimite($event)">
+        <option [value]="5">5</option>
+        <option [value]="10">10</option>
+      </select>
+      <span>por página</span>
+    </div>
+    <span class="page-info">Página <b>{{ paginaAtual() }}</b> de {{ totalPaginas() }}</span>
+
+    <div class="pagination-controls">
+      <button class="btn-pag" [disabled]="paginaAtual() === 1" (click)="mudarPagina(-1)">← Anterior</button>
+      <button class="btn-pag" [disabled]="paginaAtual() === totalPaginas()" (click)="mudarPagina(1)">Próxima →</button>
+    </div>
+  </div>-->
+
+  <div class="pagination">
+  <div class="page-size-selector">
+    <span>Mostrar</span>
+    <select [ngModel]="itensPorPagina()" (ngModelChange)="mudarLimite($event)">
+      <option [value]="5">5</option>
+      <option [value]="10">10</option>
+    </select>
+    <span>por página</span>
+  </div>
+
+  <span class="page-info">
+    Página <b>{{ paginaAtual() }}</b> de {{ totalPaginas() }}
+  </span>
+
+  <div class="pagination-controls">
+    <!-- Botão Primeira Página -->
+    <button class="btn-pag" [disabled]="paginaAtual() === 1" (click)="irParaPagina(1)">«</button>
+
+    <!-- Botão Anterior (passa -1 como delta) -->
+    <button class="btn-pag" [disabled]="paginaAtual() === 1" (click)="mudarPagina(-1)">← Anterior</button>
+
+    <!-- Botão Próxima (passa 1 como delta) -->
+    <button class="btn-pag" [disabled]="paginaAtual() === totalPaginas()" (click)="mudarPagina(1)">Próxima →</button>
+
+    <!-- Botão Última Página -->
+    <button class="btn-pag" [disabled]="paginaAtual() === totalPaginas()" (click)="irParaPagina(totalPaginas())">»</button>
+  </div>
+</div>
+
+  } @else {
+  <div class="form-box">
+      <form #disputaForm="ngForm" class="form-box">
+    <div class="form-grid">
+
+      <div class="form-group">
+        <label>Data Compra</label>
+        <input name="dtCompra" #nomeInput="ngModel" [(ngModel)]="itemSelecionado.dataCompra" readOnly>
+      </div>
+
+      <div class="form-group">
+        <label>Transação</label>
+        <input [(ngModel)]="itemSelecionado.transacao" name="transacao" #lancamentoInput="ngModel" readOnly>
+      </div>
+
+      <div class="form-group">
+        <label>Valor</label>
+        <input [(ngModel)]="itemSelecionado.valor" name="valoe" #valorInput="ngModel" readOnly>
+      </div>
+
+      <div class="form-group">
+        <label>Nome Vendedor</label>
+        <input [(ngModel)]="itemSelecionado.nomeVendedor" name="nomVendedor" readOnly>
+      </div>
+
+      <div class="form-group">
+        <label>Nick Vendedor</label>
+        <input [(ngModel)]="itemSelecionado.nickVendedor" name="nickVendedor" #nicVendedorInput="ngModel" readOnly>
+      </div>
+
+
+      <div class="form-group">
+        <label>E-Mail Vendedor</label>
+        <input [(ngModel)]="itemSelecionado.emailVendedor" name="emailVendedor" #emailVendedor="ngModel" readOnly>
+      </div>
+
+      <div class="form-group">
+        <label>Nome Comprador</label>
+        <input [(ngModel)]="itemSelecionado.nomeComprador" name="nomComprador" #nomComprador="ngModel" readOnly>
+      </div>
+
+      <div class="form-group-local">
+        <label>Nick Comprador</label>
+        <input [(ngModel)]="itemSelecionado.nickComprador" name="nicComprador" #nicComprador="ngModel" readOnly>
+      </div>
+
+      <div class="form-group-local">
+        <label>E-Mail Comprador</label>
+        <input [(ngModel)]="itemSelecionado.emailComprador" name="emaComprador" #emaComprador="ngModel" readOnly>
+      </div>
+
+      <div class="form-group-local">
+        <label>Data Primeiro Coment</label>
+        <input type="number" [(ngModel)]="itemSelecionado.dataPrimeiroComentario" name="dtPrimComent" #dtPrimComent="ngModel" readOnly>
+      </div>
+
+      <div class="form-group-local">
+        <label>Data Ult Coment</label>
+        <input type="number" [(ngModel)]="itemSelecionado.dataUltimoComentario" name="dtUltComent" #dtUltComent="ngModel" readOnly>
+      </div>
+
+       <div class="form-group-local">
+        <label>Nome Ult Coment</label>
+        <input [(ngModel)]="itemSelecionado.nomeUltimoComentario" name="nomUltComent" #nomUltComent="ngModel" readOnly>
+      </div>
+
+       <div class="form-group-local">
+        <label>Nick Ult Coment</label>
+        <input [(ngModel)]="itemSelecionado.nickUltimoComentario" name="nicUltComent" #nicUltComent="ngModel" readOnly>
+      </div>
+
+      <div class="form-group-local">
+        <label>Código Rastreio</label>
+        <input [(ngModel)]="itemSelecionado.codigoRastreio" name="codigoRastreio" #codigoRastreio="ngModel" readOnly>
+      </div>
+    </div>
+
+    <div class="form-btns">
+      <button class="btn-save" (click)="salvar()" [disabled]="disputaForm.form.status === 'INVALID'">Salvar Registro</button>
+      <button class="btn-cancel" (click)="cancelar()">Cancelar</button>
+    </div>
+    </form>
+  </div>
+  }
+</div>
+
+<!-- MODAL DE EXCLUSÃO PERSONALIZADO -->
+@if (showModalExcluir()) {
+<div class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-icon">🗑️</div>
+    <h3>Remover Disputa?</h3>
+    <p>Deseja mesmo excluir <b>{{ itemParaExcluir()?.transacao }}</b> ?</p>
+    <div class="modal-btns">
+      <button class="btn-confirm" (click)="confirmarExclusao()">Sim, Remover</button>
+      <button class="btn-cancel-modal" (click)="fecharModal()">Manter registro</button>
+    </div>
+  </div>
+</div>
+}
+
+@if (showModalFiltro()) {
+  <div class="modal-overlay">
+    <div class="modal-cardf">
+      <h2> Filtros do Sistema </h2>
+      <div class="form-box">
+        <div class="form-grid">
+
+          <div class="form-group">
+            <label>Situação</label>
+            <select name="situacao" [ngModel]="valoresFiltro().status" (ngModelChange)="atualizarCampo('status', $event)">
+              <option value="">Selecione uma opção</option>
+              <option value="ABERTO">Abertos</option>
+              <option value="FECHADO">Fechados</option>
+              <option value="TODOS" selected>Todos</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Transação</label>
+            <input  type="text"  name="transacao" [ngModel]="valoresFiltro().transacao"
+              (ngModelChange)="atualizarCampo('transacao', $event)">
+          </div>
+
+          <div class="form-group">
+            <label>Valor</label>
+            <input  type="text"  name="valor" [ngModel]="valoresFiltro().valor"
+              (ngModelChange)="atualizarCampo('valor', $event)">
+          </div>
+
+          <div class="form-group">
+            <label>Data Compra</label>
+            <input  type="date"  name="dtCompra" [ngModel]="valoresFiltro().dtCompra"
+              (ngModelChange)="atualizarCampo('dtCompra', $event)">
+          </div>
+
+          <div class="form-group">
+            <label>Primeiro Comentario</label>
+            <input  type="date"  name="dtPrCom" [ngModel]="valoresFiltro().dtPrimComent"
+              (ngModelChange)="atualizarCampo('dtPrimComent', $event)">
+          </div>
+
+          <div class="form-group">
+            <label>Ultimo Comentario</label>
+            <input  type="date"  name="dtUlCom" [ngModel]="valoresFiltro().dtUltComent"
+              (ngModelChange)="atualizarCampo('dtUltComent', $event)">
+          </div>
+
+        </div>
+      </div>
+      <div class="modal-btns">
+      <button class="btn-confirm" (click)="aplicarFiltro()">Filtrar</button>
+      <button class="btn-upload-custom" >Limpar</button>
+      <button class="btn-cancel-modal" (click)="fecharModal()">Abortar</button>
+    </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL DE SUCESSO CUSTOMIZADO -->
+@if (showModalSucesso()) {
+<div class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-icon success">✅</div>
+    <h3>Registro Salvo!</h3>
+    <p>As informações foram processadas e armazenadas com sucesso no sistema.</p>
+
+    <div class="modal-btns">
+      <button class="btn-success-modal" (click)="fecharSucesso()">Entendido</button>
+    </div>
+  </div>
+</div>
+}
+
+@if (showModalStd()) {
+  <div class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-icon error">❌</div>
+      <h3>{{ mensagemHeadStd() }}</h3>
+
+       <!--Exibe a mensagem que veio do Java-->
+      <p>{{ mensagemStd() }}</p>
+
+      <div class="modal-btns">
+        <button class="btn-error-modal" (click)="fecharStd()">Entendido</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showModalErro()) {
+  <div class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-icon error">❌</div>
+      <h3>Erro no Servidor</h3>
+
+      <!-- O estilo pre-line faz o <p> respeitar as quebras de linha do Java
+      <p style="white-space: pre-line;">{{ mensagemErro() }}</p>-->
+
+      <div class="modal-btns">
+        <!-- <button class="btn-error-modal" (click)="fecharErro()">Entendido</button> -->
+         <button class="btn-error-modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+}
+

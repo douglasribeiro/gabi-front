@@ -5,7 +5,7 @@ import { Disputa } from './disputa';
 import { FiltroEstrutura } from './filtroEstrutura';
 
 class Filtro {
-  dtCompra: string = "";
+  dataCompra: string = "";
   transacao: Number = 0;
   valor: Number = 0;
   nmVendedor: string = "";
@@ -21,11 +21,11 @@ class Filtro {
   codigoRastreio?: string = "";
 
 
-  constructor(dtCompra: string, transacao: Number, valor: Number, nmVendedor: string,
+  constructor(dataCompra: string, transacao: Number, valor: Number, nmVendedor: string,
   nckVendedor: string, eMailVendedor: string, nmComprador: string, nckComprador: string,
   eMailComprador: string, dtPrimeiroComent?: Date, dtUltComent?: Date, nmUltComent?: string,
   nckUltComent?: string, codigoRastreio?: string ){
-    this.dtCompra = dtCompra;
+    this.dataCompra = dataCompra;
     this.transacao = transacao;
     this.valor = valor;
     this.nmVendedor = nmVendedor;
@@ -55,7 +55,18 @@ export class DisputaService {
     return this.http.get<Disputa[]>(this.apiUrl)
   }
 
+  getListOrder(orderBy: string = 'id', direction: 'ASC' | 'DESC' = 'ASC'): Observable<Disputa[]> {
+    const params = new HttpParams()
+      .set('orderBy', orderBy)
+      .set('direction', direction);
+
+    return this.http.get<Disputa[]>(this.apiUrl, { params });
+  }
+
+
   gotoFiltro(filtros: FiltroEstrutura): Observable<Disputa[]> {
+    debugger
+    console.log(filtros)
     return this.http.post<Disputa[]>(this.apiUrl, filtros);
   }
 
@@ -99,4 +110,17 @@ export class DisputaService {
       catchError(this.handleError) // Reaproveita sua função de tratamento de erro
     );
   }
+
+  uploadCsv(file: File): Observable<Disputa[]> {
+    const formData = new FormData();
+    formData.append('file', file); // 'file' corresponde exatamente ao @RequestParam("file") do Java
+    console.log("Upload de arquivo");
+    
+    return this.http.post<Disputa[]>(`${this.apiUrl}/upload`, formData);
+  }
+
+  alterarStatusComSenha(id: number, novoStatus: string, senha: string) {
+    return this.http.patch(`${this.apiUrl}/${id}/status`, { novoStatus, senha });
+  }
+
 }

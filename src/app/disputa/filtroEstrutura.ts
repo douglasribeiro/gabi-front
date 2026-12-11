@@ -1,9 +1,9 @@
 export interface FiltroEstrutura {
   status: string;
-  dtCompra: string;
+  dataCompra: string;
   transacao: string;
   valor: 0;
-  nomVendedor: string;
+  nomeVendedor: string;
   nicVendedor: string;
   emaVendedor: string;
   nomComprador: string;

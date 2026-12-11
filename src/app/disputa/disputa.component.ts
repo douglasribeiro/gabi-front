@@ -40,7 +40,16 @@ interface ColunaConfig {
   styleUrl: './disputa.component.css'
 })
 export class DisputaComponent implements OnInit  {
+  private readonly disputasFiltradasApi = signal<Disputa[] | null>(null);
   private readonly disputaService = inject(DisputaService);
+
+  // Signals de controle do modal
+  //modalSenhaAberto = signal(false);
+  //itemSelecionado = signal<Disputa | null>(null);
+  //senhaDigitada = signal('');
+  //erroSenha = signal('');
+  //carregando = signal(false);
+
   private readonly carregar$ = new Subject<void>();
   readonly view = signal<'LISTA' | 'EDICAO'>('LISTA');
   situacao = signal<'INCLUSÃO' | 'ALTERAÇÃO' | 'NEUTRO'>('NEUTRO');
@@ -48,6 +57,8 @@ export class DisputaComponent implements OnInit  {
   paginaAtual = signal(1);
   itensPorPagina = signal(5);
   //totalRegistros = signal(0);
+  colunaOrdem = signal<string>('dataCompra');
+  direcaoOrdem = signal<'ASC' | 'DESC'>('DESC');
   readonly totalRegistros = computed(() => this.disputas().length);
   showModalExcluir = signal(false);
   showModalFiltro = signal(false);
@@ -60,13 +71,18 @@ export class DisputaComponent implements OnInit  {
   mensagemStd = signal('');
   mensagemHeadStd = signal('');
   itemParaExcluir = signal<Disputa | null>(null);
+  modalSenhaAberto = signal(false);
+  itemSelecionadoK = signal<any>(null);
+  senhaDigitada = signal('');
+  erroSenha = signal('');
+
   itemSelecionado: Partial<Disputa> = {}
   compDisputa = DisputaComponent;
   keycloak: any;
   meuForm!: FormGroup;
   colunasExibidas: string[] = [];
   todasColunas: ColunaConfig[] = [
-    { id: 'dtCompra', label: 'Data Compra', visivel: true },
+    { id: 'dataCompra', label: 'Data Compra', visivel: true },
     { id: 'transacao', label: 'Transação', visivel: true },
     { id: 'Valor', label: 'Valor', visivel: true },
     { id: 'nomVendedor', label: 'Nome Vendedor', visivel: false },
@@ -86,10 +102,10 @@ export class DisputaComponent implements OnInit  {
 
   protected valoresFiltro = signal<FiltroEstrutura>({
     status: '',
-    dtCompra: '',
+    dataCompra: '',
     transacao: '',
     valor: 0,
-    nomVendedor: '',
+    nomeVendedor: '',
     nicVendedor: '',
     emaVendedor: '',
     nomComprador: '',
@@ -118,15 +134,31 @@ export class DisputaComponent implements OnInit  {
   readonly disputas = toSignal(
     this.carregar$.pipe(
       tap(() => this.carregando.set(true)),
-      switchMap(() => this.disputaService.getList().pipe(
-        tap({
-          next: () => this.carregando.set(false),
-          error: () => this.carregando.set(false)
-        })
-      ))
+      switchMap(() => 
+        this.disputaService.getListOrder(this.colunaOrdem(), this.direcaoOrdem()).pipe(
+          tap({
+            next: () => this.carregando.set(false),
+            error: () => this.carregando.set(false)
+          })
+        )
+      )
     ),
-    { initialValue: [] as Disputa[] } // Valor inicial seguro e tipado
+    { initialValue: [] as Disputa[] }
   );
+
+  ordenarPor(campo: string) {
+    if (this.colunaOrdem() === campo) {
+      // Se já está ordenado por essa coluna, inverte a direção
+      this.direcaoOrdem.update(dir => dir === 'ASC' ? 'DESC' : 'ASC');
+    } else {
+      // Se clicou em uma nova coluna, define ela e começa por ASC
+      this.colunaOrdem.set(campo);
+      this.direcaoOrdem.set('ASC');
+    }
+    
+    // Dispara a nova busca no backend (ajuste conforme o tipo do seu carregar$)
+    this.carregar$.next(); 
+  }
 
   atualizarColunas(opcoesSelecionadas: MatListOption[]) {
     const idsSelecionados = opcoesSelecionadas.map(opcao => opcao.value);
@@ -146,31 +178,27 @@ export class DisputaComponent implements OnInit  {
   }
 
   listaFiltrada = computed(() => {
-    const termo = (this.termoBusca() ?? '').toLowerCase().trim();
-    if (!termo) {
-      return this.disputas();
-    }
-    return this.disputas().filter(disputa => {
-    // 2. Use o operador "?" antes do toLowerCase para evitar ler propriedades indefinidas
-    // Substitua "nome" ou "descricao" pelo campo real que você está filtrando no seu objeto
-    return disputa.nomeComprador?.toLowerCase().includes(termo) ||
-           disputa.nomeVendedor?.toLowerCase().includes(termo);
-  });
-    /*
-    const busca = this.termoBusca().toLowerCase();
-    return this.disputas().filter(
-      (m) =>
-        m.nomComprador.toLowerCase().includes(busca) ||
-        m.nomVendedor.toLowerCase().includes(busca),
-    );
-    */
-  });
+  const termo = (this.termoBusca() ?? '').toLowerCase().trim();
+  
+  // Usa o retorno do filtro da API se existir; caso contrário, usa a lista original
+  const listaBase = this.disputasFiltradasApi() ?? this.disputas() ?? [];
 
+  if (!termo) {
+    return listaBase;
+  }
+
+  return listaBase.filter((disputa) => {
+    const comprador = disputa.nomeComprador?.toLowerCase() ?? '';
+    const vendedor = disputa.nomeVendedor?.toLowerCase() ?? '';
+    return comprador.includes(termo) || vendedor.includes(termo);
+  });
+});
+  
   totalPaginas = computed(
     () => Math.ceil(this.listaFiltrada().length / this.itensPorPagina()) || 1,
   );
 
-  itensPaginados = computed(() => {
+  itensPaginados = computed(() => {    
     const inicio = (this.paginaAtual() - 1) * this.itensPorPagina();
     return this.listaFiltrada().slice(inicio, inicio + this.itensPorPagina());
   });
@@ -187,16 +215,15 @@ export class DisputaComponent implements OnInit  {
   }
 
   salvar() {
+    debugger
     const dadosParaSalvar = this.itemSelecionado as Disputa;
     if (this.situacao() === 'INCLUSÃO') {
       this.disputaService.salvarDisputa(dadosParaSalvar).subscribe({
         next: (res) => {
-          console.log(res);
           this.finalizarOperacao(); // Chama a limpeza após o sucesso
         },
         error: (err) => {
           let msgFinal = 'Erro desconhecido no servidor.';
-          console.log(err);
           const corpo = err.error;
 
           if (corpo) {
@@ -240,6 +267,10 @@ export class DisputaComponent implements OnInit  {
     this.showModalExcluir.set(true);
   }
 
+  alterarStatus(m: Disputa){
+    console.log("Altera status " + m.status)
+  }
+
   modalfiltro(){
     this.showModalFiltro.set(true);
   }
@@ -272,22 +303,36 @@ export class DisputaComponent implements OnInit  {
     this.showModalFiltro.set(false);
   }
 
-  aplicarFiltro(){
-    const filtrosProntos = this.valoresFiltro();
+  aplicarFiltro() {
+  const filtrosProntos = this.valoresFiltro();
 
-    console.log('Filtros que serão enviados para a API:', filtrosProntos);
-    this.disputaService.gotoFiltro(filtrosProntos).subscribe({
-        next: (res) => {
-          console.log(res);
+  console.log('Filtros que serão enviados para a API:', filtrosProntos);
+  this.disputaService.gotoFiltro(filtrosProntos).subscribe({
+    next: (res) => {
+      console.log(res);
+      // Grava a resposta no signal auxiliar (dispara o recálculo de listaFiltrada e itensPaginados)
+      this.disputasFiltradasApi.set(res); 
+    },
+    error: (err) => {
+      console.error('Erro ao filtrar:', err);
+    },
+  });
 
-        },
-        error: (err) => {
-        console.error('Erro ao excluir:', err);
-      },
-    })
+  this.fecharModal();
+}
 
-    this.fecharModal();
-  }
+limparCampos(): void {
+  this.valoresFiltro.update(atual => ({
+    ...atual, // Mantém os outros 10 campos (nicVendedor, emaVendedor, etc.) sem precisar digitá-los
+    status: 'TODOS',
+    transacao: '',
+    valor: 0,
+    dataCompra: '',
+    dtPrimComent: '',
+    dtUltComent: '',
+    nomeVendedor: ''
+  }));
+}
 
   carregarDisputas(): void {
     /*
@@ -305,6 +350,7 @@ export class DisputaComponent implements OnInit  {
     */
     this.view.set('LISTA');
     this.carregar$.next(); // Dispara a requisição HTTP de forma segura
+    
   }
 
   cancelar() {
@@ -363,5 +409,70 @@ atualizarCampo(campo: keyof FiltroEstrutura, valor: string): void {
       [campo]: valor
     }));
   }
+
+  carregaArquivo(){
+
+  }
+
+  onFileSelected(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  
+  if (input.files && input.files.length > 0) {
+    const file = input.files[0];
+    this.carregando.set(true);
+    console.log("Carrega arquivo.....")
+    this.disputaService.uploadCsv(file).subscribe({
+      next: (dadosImportados) => {
+        console.log('CSV importado com sucesso:', dadosImportados);
+        this.carregando.set(false);
+        this.carregar$.next(); // Recarrega a lista da tabela automaticamente
+        input.value = ''; // Limpa o input para permitir enviar o mesmo arquivo novamente se precisar
+      },
+      error: (err) => {
+        console.error('Erro ao enviar CSV:', err);
+        this.carregando.set(false);
+        input.value = '';
+      }
+    });
+  }
+}
+
+
+  abrirModalSenha(item: any): void {
+    console.log(item);
+    this.itemSelecionadoK.set(item);
+    this.senhaDigitada.set('');
+    this.erroSenha.set('');
+    this.modalSenhaAberto.set(true);
+  }
+
+  fecharModalSenha(): void {
+    this.modalSenhaAberto.set(false);
+    this.itemSelecionadoK.set(null);
+    this.senhaDigitada.set('');
+  }
+
+  confirmarAlteracaoStatus(): void {
+    const senha = this.senhaDigitada();
+    const item = this.itemSelecionadoK();
+
+    if (!senha) {
+      this.erroSenha.set('Informe sua senha do Keycloak.');
+      return;
+    }
+
+    const novoStatus = item.status === 'ABERTO' ? 'FECHADO' : 'ABERTO';
+
+    this.disputaService.alterarStatusComSenha(item.id, novoStatus, senha).subscribe({
+      next: () => {
+        item.status = novoStatus;
+        this.fecharModalSenha();
+      },
+      error: (err) => {
+        this.erroSenha.set(err.status === 401 ? 'Senha incorreta.' : 'Erro ao validar senha.');
+      }
+    });
+  }
+
 
 }

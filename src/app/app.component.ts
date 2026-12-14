@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { KeycloakService } from 'keycloak-angular';
 import { TabService } from './tab.service';
@@ -19,8 +19,10 @@ interface MenuItem {
   icon: any; // Armazena a referência do componente do ícone
   id?: string;
   component?: any;
-  subItems?: SubMenuItem[];
+  //subItems?: SubMenuItem[];
+  subItems?: { id: string; label: string; icon: string; component: any }[];
   aberto?: boolean;
+  action?: () => void;
 }
 
 @Component({
@@ -59,6 +61,9 @@ interface MenuItem {
             </div>
           }
         </nav>
+        <div class="sidebar-footer" *ngIf="tabService.menuAberto() && nomeUsuario()">
+          <span class="user-info">👤 {{ nomeUsuario() }}</span>
+        </div>
       </aside>
 
       <main class="main-content">
@@ -84,7 +89,9 @@ interface MenuItem {
 })
 export class AppComponent implements OnInit {
   private readonly keycloak = inject(KeycloakService);
+  private keycloakService = inject(KeycloakService);
   tabService = inject(TabService);
+  nomeUsuario = signal<string>('');
 
   // Atalhos para as setas de controle
 
@@ -98,24 +105,53 @@ export class AppComponent implements OnInit {
         { id: 'car', label: 'Carga', icon: "Banknote", component: DisputaComponent },
         { id: 'lis', label: 'Config', icon: "Banknote", component: ConfigComponent },
       ]
+    },
+    {
+      id: 'logout',
+      label: 'Sair',
+      icon: 'LogOut',
+      action: () => this.fazerLogoff() // Chama seu método de logout
     }
   ];
+
+  onMenuClick(item: MenuItem): void {
+  if (item.action) {
+    item.action();
+    return;
+  }
+
+  if (item.subItems && item.subItems.length > 0) {
+    item.aberto = !item.aberto;
+  }
+}
+
+fazerLogoff(): void {
+    this.tabService.tabs.set([]);
+    this.tabService.activeTabId.set(null);
+
+    this.keycloakService.logout(window.location.origin);
+  }
 
   toggleMenu() {
     this.tabService.menuAberto.update(v => !v);
   }
 
-  selecionarItem(item: MenuItem) {
+  selecionarItem(item: MenuItem): void {
+    if (item.action) {
+      item.action();
+      return;
+    }
+
     if (item.subItems) {
       item.aberto = !item.aberto;
-    } else if (item.id && item.component) {
-      this.tabService.openTab(item.id, item.label, item.component);
     }
   }
+
 
   async ngOnInit() {
     const urlParams = new URLSearchParams(window.location.search);
     const error = urlParams.get('error');
+    const authenticated = await this.keycloak.isLoggedIn();
 
     if (error === 'login_required') {
       console.warn('Sessão expirada ou login necessário. Redirecionando...');
@@ -123,11 +159,15 @@ export class AppComponent implements OnInit {
       return;
     }
 
-    const authenticated = await this.keycloak.isLoggedIn();
+    
     if (authenticated) {
       if (window.location.search) {
         window.history.replaceState({}, '', window.location.pathname);
       }
+      const perfil = await this.keycloak.loadUserProfile();
+      // Pega o primeiro nome + sobrenome, ou o username caso não tenha nome cadastrado
+      const nomeCompleto = `${perfil.firstName || ''} ${perfil.lastName || ''}`.trim();
+      this.nomeUsuario.set(nomeCompleto || perfil.username || 'Usuário');
     }
   }
 

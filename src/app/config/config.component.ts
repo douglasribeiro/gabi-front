@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject, Inject, Injector, OnInit, signal } from '@angular/core';
 import { MatListModule, MatListOption } from '@angular/material/list';
 import { MatTableModule } from '@angular/material/table';
 import { MatExpansionModule } from '@angular/material/expansion';
+import { ConfigService } from './config.service';
 
 interface ColunaConfig {
   id: string;
@@ -16,7 +17,11 @@ interface ColunaConfig {
   templateUrl: './config.component.html',
   styleUrl: './config.component.css'
 })
-export class ConfigComponent {
+export class ConfigComponent implements OnInit{
+
+  private readonly configService = inject(ConfigService)
+  usuario = signal<any>(null); // ou tipado com sua interface, ex: signal<User | null>(null)
+  erro = signal<string | null>(null);
 // Lista completa de opções que o usuário pode escolher
   todasColunas: ColunaConfig[] = [
     { id: 'id', label: 'ID', visivel: true },
@@ -28,7 +33,6 @@ export class ConfigComponent {
 
   // Array contendo apenas os IDs das colunas que a MatTable vai renderizar
   colunasExibidas: string[] = [];
-
   // Dados fictícios para preencher a grid
   dados = [
     { id: 1, nome: 'Notebook', categoria: 'Eletrônicos', preco: 'R$ 4.500', estoque: 15 },
@@ -37,7 +41,19 @@ export class ConfigComponent {
   ];
 
   constructor() {
-    this.filtrarColunasAtivas();
+    this.filtrarColunasAtivas();    
+  }
+  ngOnInit(): void {
+    this.configService.getUser().subscribe({
+      next: (res: any) => {
+        console.log(res);
+        this.usuario.set(res);
+      },
+      error: (err: any) => {
+        console.error('Erro ao buscar usuário:', err);
+        this.erro.set('Não foi possível carregar os dados do usuário.');
+      }
+    });
   }
 
   // Atualiza as colunas da grid baseado no evento de seleção do Angular Material

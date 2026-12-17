@@ -19,10 +19,11 @@
           accept=".csv" 
           style="display: none" 
           (change)="onFileSelected($event)">
-          
-        <button class="btn-outline" (click)="fileInput.click()" [disabled]="carregando()">
-          {{ carregando() ? 'Importando...' : 'Carregar arquivo' }}
-        </button>
+        @if (hasRole('UPLOAD')) {  
+          <button class="btn-outline" (click)="fileInput.click()" [disabled]="carregando()">
+            {{ carregando() ? 'Importando...' : 'Carregar arquivo' }}
+          </button>
+        }
       </div>
 
       <!-- Overlay com Spinner centralizado na tela -->
@@ -134,13 +135,17 @@
       @for (m of itensPaginados(); track m) {
       <tr>
         <td>
-          <button 
-            type="button" 
-            class="btn-status" 
-            (click)="abrirModalSenha(m)"
-            [title]="m.status == 'ABERTO' ? 'Fechar item' : 'Abrir item'">
-            {{ m.status == 'ABERTO' ? '🔓' : '🔐' }}
-          </button>
+          @if (hasRole('ADMIN')) {
+            <button 
+              type="button" 
+              class="btn-status" 
+              (click)="abrirModalSenha(m)"
+              [title]="m.status == 'ABERTO' ? 'Fechar item' : 'Abrir item'">
+              {{ m.status == 'ABERTO' ? '🔓' : '🔐' }}
+            </button>
+          } @else {
+            <span title="Sem permissão para alterar">{{ m.status == 'ABERTO' ? '🔓' : '🔐' }}</span>
+          }
         </td>
         <td *ngIf="exibirColuna('dataCompra')"><b>{{ m.dataCompra | date: "dd/MM/yyyy" }}</b></td>
         <td *ngIf="exibirColuna('transacao')">{{ m.transacao }}</td>

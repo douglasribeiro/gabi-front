@@ -2,7 +2,7 @@ import { APP_INITIALIZER, ApplicationConfig, LOCALE_ID, provideZoneChangeDetecti
 import { provideRouter } from '@angular/router';
 import localePt from '@angular/common/locales/pt';    // ◄ ADICIONE ESTA LINHA
 import { provideNativeDateAdapter } from '@angular/material/core';
-
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { routes } from './app.routes';
 import {
   provideLucideIcons,
@@ -54,6 +54,7 @@ function initializeKeycloak(keycloak: KeycloakService) {
 registerLocaleData(localePt, 'pt-BR');
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideCharts(withDefaultRegisterables()),
     provideHttpClient(
       withInterceptorsFromDi()
     ),
@@ -84,7 +85,4 @@ export const appConfig: ApplicationConfig = {
     )
   ]
 };
-function provideAnimationsAsync(): import("@angular/core").Provider | import("@angular/core").EnvironmentProviders {
-  throw new Error('Function not implemented.');
-}
 

@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Subject, switchMap, tap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FiltroEstrutura } from './filtroEstrutura';
+import { KeycloakService } from 'keycloak-angular';
 
 interface ColunaConfig {
   id: string;
@@ -42,6 +43,7 @@ interface ColunaConfig {
 export class DisputaComponent implements OnInit  {
   private readonly disputasFiltradasApi = signal<Disputa[] | null>(null);
   private readonly disputaService = inject(DisputaService);
+  private keycloak = inject(KeycloakService);
 
   // Signals de controle do modal
   //modalSenhaAberto = signal(false);
@@ -78,7 +80,7 @@ export class DisputaComponent implements OnInit  {
 
   itemSelecionado: Partial<Disputa> = {}
   compDisputa = DisputaComponent;
-  keycloak: any;
+  //keycloak: any;
   meuForm!: FormGroup;
   colunasExibidas: string[] = [];
   todasColunas: ColunaConfig[] = [
@@ -129,6 +131,14 @@ export class DisputaComponent implements OnInit  {
       nomenomVendedor: ['',Validators.required]
     })
 
+  }
+
+  hasRole(role: string): boolean {
+    const roleUpper = role.toUpperCase();
+    return (
+      this.keycloak.isUserInRole(roleUpper, 'angular-client') ||
+      this.keycloak.isUserInRole(roleUpper)
+    );
   }
 
   readonly disputas = toSignal(
@@ -473,6 +483,7 @@ atualizarCampo(campo: keyof FiltroEstrutura, valor: string): void {
       }
     });
   }
+
 
 
 }

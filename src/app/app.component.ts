@@ -4,14 +4,16 @@ import { KeycloakService } from 'keycloak-angular';
 import { TabService } from './tab.service';
 import { DisputaComponent } from './disputa/disputa.component';
 import { ConfigComponent } from './config/config.component';
+import { DashboardComponent } from './dashboard/dashboard.component';
 
 // Importações do Lucide Icons
 
 interface SubMenuItem {
   id: string;
   label: string;
-  icon: string; // Armazena a referência do componente do ícone
+  icon: any;
   component: any;
+  roles?: string[]; // <-- Adicione esta linha aqui
 }
 
 interface MenuItem {
@@ -19,10 +21,12 @@ interface MenuItem {
   icon: any; // Armazena a referência do componente do ícone
   id?: string;
   component?: any;
-  //subItems?: SubMenuItem[];
-  subItems?: { id: string; label: string; icon: string; component: any }[];
+  subItems?: SubMenuItem[];
+  //subItems?: { id: string; label: string; icon: string; component: any }[];
   aberto?: boolean;
   action?: () => void;
+  roles?: string[];
+  
 }
 
 @Component({
@@ -39,7 +43,7 @@ interface MenuItem {
         </div>
 
         <nav class="menu" *ngIf="tabService.menuAberto()">
-          @for (item of menuItems; track item.label) {
+          @for (item of visibleMenuItems; track item.label) {
             <div>
               <!-- Item Pai -->
               <button class="menu-item" (click)="selecionarItem(item)">
@@ -92,6 +96,8 @@ export class AppComponent implements OnInit {
   private keycloakService = inject(KeycloakService);
   tabService = inject(TabService);
   nomeUsuario = signal<string>('');
+  visibleMenuItems: MenuItem[] = [];
+  private userRoles: string[] = [];
 
   // Atalhos para as setas de controle
 
@@ -103,7 +109,8 @@ export class AppComponent implements OnInit {
       aberto: false,
       subItems: [
         { id: 'car', label: 'Carga', icon: "Banknote", component: DisputaComponent },
-        { id: 'lis', label: 'Config', icon: "Banknote", component: ConfigComponent },
+        { id: 'lis', label: 'Config', icon: "Banknote", component: ConfigComponent, roles: ['ADMIN'] },
+        { id: 'das', label: 'Dashboard', icon: "BarChart3", component: DashboardComponent, roles: ['ADMIN'] },
       ]
     },
     {
@@ -136,6 +143,50 @@ fazerLogoff(): void {
     this.tabService.menuAberto.update(v => !v);
   }
 
+  // get visibleMenuItems(): MenuItem[] {
+  //   return this.menuItems
+  //     .filter(item => this.hasAnyRole(item.roles))
+  //     .map(item => {
+  //       if (!item.subItems) return item;
+        
+  //       // Filtra os subitens de acordo com a role
+  //       const allowedSubItems = item.subItems.filter(sub => this.hasAnyRole(sub.roles));
+  //       return { ...item, subItems: allowedSubItems };
+  //     })
+  //     // Remove o menu pai se todos os seus subitens foram ocultados
+  //     .filter(item => !item.subItems || item.subItems.length > 0);
+  // }
+
+  private hasAnyRole(roles?: string[]): boolean {
+    if (!roles || roles.length === 0) {
+      return true; // Se não exige role, exibe para todos
+    }
+
+    console.log('Checando roles:', roles);
+    console.log('Roles do usuário no Keycloak:', this.keycloak.getUserRoles(true));
+
+    return roles.some(role => {
+      const roleUpper = role.toUpperCase();
+      return (
+        this.keycloak.isUserInRole(roleUpper, 'angular-client') ||
+        this.keycloak.isUserInRole(roleUpper)
+      );
+    });
+  }
+
+  private filtrarMenuPorRole(items: MenuItem[]): MenuItem[] {
+    return items
+      .filter(item => this.hasAnyRole(item.roles))
+      .map(item => {
+        if (!item.subItems) return item;
+
+        const subItemsPermitidos = item.subItems.filter(sub => this.hasAnyRole(sub.roles));
+        return { ...item, subItems: subItemsPermitidos };
+      })
+      .filter(item => !item.subItems || item.subItems.length > 0);
+  }
+
+
   selecionarItem(item: MenuItem): void {
     if (item.action) {
       item.action();
@@ -148,18 +199,40 @@ fazerLogoff(): void {
   }
 
 
-  async ngOnInit() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const error = urlParams.get('error');
-    const authenticated = await this.keycloak.isLoggedIn();
+  // async ngOnInit() {
+  //   const urlParams = new URLSearchParams(window.location.search);
+  //   const error = urlParams.get('error');
+  //   const authenticated = await this.keycloak.isLoggedIn();
 
-    if (error === 'login_required') {
-      console.warn('Sessão expirada ou login necessário. Redirecionando...');
-      await this.keycloak.login();
-      return;
-    }
+  //   if (error === 'login_required') {
+  //     console.warn('Sessão expirada ou login necessário. Redirecionando...');
+  //     await this.keycloak.login();
+  //     return;
+  //   }
 
     
+  //   if (authenticated) {
+  //     if (window.location.search) {
+  //       window.history.replaceState({}, '', window.location.pathname);
+  //     }
+  //     const perfil = await this.keycloak.loadUserProfile();
+  //     // Pega o primeiro nome + sobrenome, ou o username caso não tenha nome cadastrado
+  //     const nomeCompleto = `${perfil.firstName || ''} ${perfil.lastName || ''}`.trim();
+  //     this.nomeUsuario.set(nomeCompleto || perfil.username || 'Usuário');
+  //   }
+  // }
+  async ngOnInit(): Promise<void> {
+    const authenticated = await this.keycloak.isLoggedIn();
+
+    // 1. Garante que o token existe e extrai todas as roles (Realm + Client)
+    if (await this.keycloak.isLoggedIn()) {
+      const tokenParsed = this.keycloak.getKeycloakInstance().tokenParsed;
+      const realmRoles: string[] = tokenParsed?.realm_access?.roles || [];
+      const clientRoles: string[] = tokenParsed?.resource_access?.['angular-client']?.roles || [];
+
+      this.userRoles = [...realmRoles, ...clientRoles].map(r => r.toUpperCase());
+      console.log('Roles carregadas do token:', this.userRoles);
+    }
     if (authenticated) {
       if (window.location.search) {
         window.history.replaceState({}, '', window.location.pathname);
@@ -169,6 +242,16 @@ fazerLogoff(): void {
       const nomeCompleto = `${perfil.firstName || ''} ${perfil.lastName || ''}`.trim();
       this.nomeUsuario.set(nomeCompleto || perfil.username || 'Usuário');
     }
+
+    // 2. Filtra o menu UMA ÚNICA VEZ (mantendo a referência do objeto para o item.aberto funcionar)
+    this.visibleMenuItems = this.menuItems
+      .filter(item => this.hasAnyRole(item.roles))
+      .map(item => {
+        if (!item.subItems) return item;
+        item.subItems = item.subItems.filter(sub => this.hasAnyRole(sub.roles));
+        return item;
+      })
+      .filter(item => !item.subItems || item.subItems.length > 0);
   }
 
   async iniciarLogin() {
